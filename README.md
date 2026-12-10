@@ -38,3 +38,21 @@ Deuxième petite app, dans le dossier `budget/` (`https://<utilisateur>.github.i
   toucher une dépense pour la modifier ou la supprimer.
 - Réglages (bouton en haut à droite) : limites mensuelles, noms et emojis des catégories, épargne, sauvegarde / restauration.
 - S'installe sur l'écran d'accueil de l'iPhone de la même façon (ouvrir l'URL `/budget/` dans Safari).
+
+---
+
+# Mon cycle 🌸
+
+Troisième petite app, dans le dossier `cycle/` (`https://<utilisateur>.github.io/Tracker-/cycle/`).
+
+- **Aujourd'hui** : jour du cycle sur un anneau (règles, fenêtre fertile, ovulation), phase actuelle,
+  date des prochaines règles, ovulation estimée et fenêtre fertile. Un bouton pour noter que les règles ont commencé
+  (ou continuent) aujourd'hui. Les retards sont signalés.
+- **Calendrier** : règles enregistrées, règles prévues, fenêtre fertile et ovulation, mois par mois.
+  Toucher un jour pour ajouter des règles (premier jour + durée), retirer un jour ou supprimer un épisode.
+- **Historique** : cycle moyen, durée moyenne des règles, régularité, et la liste des cycles passés.
+- **Calcul** : cycle moyen = moyenne des 6 derniers cycles (sinon la valeur des réglages, 28 j par défaut) ;
+  ovulation ≈ prochaines règles − 14 jours (phase lutéale réglable) ; fenêtre fertile = 5 jours avant l'ovulation + le lendemain.
+  Ce sont des estimations, pas une méthode de contraception.
+- Réglages : durées par défaut, phase lutéale, sauvegarde / restauration (fichier JSON), tout effacer.
+- Données stockées uniquement sur le téléphone. S'installe sur l'écran d'accueil comme les autres apps.
