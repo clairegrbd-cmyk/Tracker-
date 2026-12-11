@@ -168,10 +168,14 @@
     font: inherit; color: inherit; background: var(--line); border: 0; border-radius: 10px; padding: 8px 10px;
     -webkit-appearance: none; appearance: none; min-height: 38px;
   }
+  .seg { display: flex; background: var(--line); padding: 3px; border-radius: 11px; flex: none; }
+  .seg button { padding: 7px 16px; border-radius: 9px; font-weight: 600; color: var(--muted); }
+  .seg button[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .seg button[data-v="1"][aria-checked="true"] { background: var(--period); color: #fff; }
   .section-title { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 20px 4px 8px; }
   .toast {
     position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%);
-    background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 20;
+    background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 20; width: max-content; max-width: calc(100% - 32px); text-align: center;
     animation: fade .2s ease;
   }
 </style>
@@ -417,7 +421,7 @@ ne constituent pas une méthode de contraception.</p>
         else set.add(today);
       }
       setDays(set); render();
-      toast(set.has(today) ? 'Enregistré 🌸' : 'Retiré');
+      toastPrediction();
     };
     $('#past-btn').onclick = () => openAddPeriod(today);
   }
@@ -495,7 +499,7 @@ ne constituent pas une méthode de contraception.</p>
           <span><i style="background:var(--ovul-soft);box-shadow:inset 0 0 0 2px var(--ovul)"></i>Ovulation</span>
         </div>
       </div>
-      <p class="muted small" style="text-align:center;margin:0">Touche un jour pour ajouter ou retirer des règles.</p>`;
+      <p class="muted small" style="text-align:center;margin:0">Touche un jour pour indiquer si tu as eu tes règles : les prévisions se recalculent aussitôt.</p>`;
     view.querySelectorAll('.nav').forEach(b => b.onclick = () => {
       const d = new Date(calMonth.y, calMonth.m + +b.dataset.step, 1);
       calMonth = { y: d.getFullYear(), m: d.getMonth() }; render();
@@ -560,27 +564,49 @@ ne constituent pas une méthode de contraception.</p>
   }
 
   function openDay(n) {
-    const set = daySet();
-    const ps = periods();
-    const ep = ps.find(p => n >= p.start && n <= p.end && set.has(n));
+    const today = todayN();
     const m = model();
-    if (ep) {
-      const len = ep.end - ep.start + 1;
-      sheet(`<h3>${fmtWeekday(n)}</h3><div class="sub">Règles du ${fmtShort(ep.start)} au ${fmtShort(ep.end)} (${plural(len, 'jour')})</div>
-        <button class="btn secondary" data-a="one">Retirer ce jour</button>
-        <button class="btn danger" data-a="all">Supprimer ces règles</button>`, (el, close) => {
-        el.querySelector('[data-a=one]').onclick = () => { set.delete(n); setDays(set); close(); render(); };
-        el.querySelector('[data-a=all]').onclick = () => { for (let d = ep.start; d <= ep.end; d++) set.delete(d); setDays(set); close(); render(); };
-      });
-      return;
-    }
-    if (n > todayN()) {
+    if (n > today) {
       sheet(`<h3>${fmtWeekday(n)}</h3><div class="sub">${dayInfo(m, n)}</div>
         <button class="btn secondary" data-a="x">OK</button>`, (el, close) => { el.querySelector('[data-a=x]').onclick = close; });
       return;
     }
-    const near = ps.find(p => n > p.end && n - p.end <= 2) || ps.find(p => n < p.start && p.start - n <= 2);
-    openAddPeriod(n, near, dayInfo(m, n));
+    const set = daySet();
+    const has = set.has(n);
+    const ep = has ? periods().find(p => n >= p.start && n <= p.end) : null;
+    const len = ep ? ep.end - ep.start + 1 : 0;
+    const startsNew = !has && !set.has(n - 1) && !set.has(n - 2);
+    const fill = Math.min(m.avgPeriod, today - n + 1);
+    sheet(`<h3>${fmtWeekday(n)}</h3>
+      <div class="sub">${has ? `Règles enregistrées ce jour-là${len > 1 ? ` (épisode du ${fmtShort(ep.start)} au ${fmtShort(ep.end)})` : ''}.` : dayInfo(m, n)}</div>
+      <div class="field">
+        <label>J'ai eu mes règles ce jour-là</label>
+        <div class="seg" role="radiogroup">
+          <button role="radio" aria-checked="${!has}" data-v="0">Non</button>
+          <button role="radio" aria-checked="${has}" data-v="1">Oui</button>
+        </div>
+      </div>
+      ${startsNew && fill > 1 ? `<button class="btn secondary" data-a="fill">C'est le 1er jour : ajouter ${fill} jours d'un coup</button>` : ''}
+      ${has && len > 1 ? `<button class="btn danger" data-a="all">Supprimer tout l'épisode (${plural(len, 'jour')})</button>` : ''}
+    `, (el, close) => {
+      const done = (s2) => { setDays(s2); close(); render(); toastPrediction(); };
+      el.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+        const s2 = daySet();
+        if (b.dataset.v === '1') s2.add(n); else s2.delete(n);
+        done(s2);
+      });
+      const f = el.querySelector('[data-a=fill]');
+      if (f) f.onclick = () => { const s2 = daySet(); for (let d = n; d < n + fill; d++) s2.add(d); done(s2); };
+      const a = el.querySelector('[data-a=all]');
+      if (a) a.onclick = () => { const s2 = daySet(); for (let d = ep.start; d <= ep.end; d++) s2.delete(d); done(s2); };
+    });
+  }
+
+  // Après chaque modification, on rappelle les nouvelles prévisions
+  function toastPrediction() {
+    const m = model();
+    if (!m.last) { toast('Enregistré'); return; }
+    toast(`Prochaines règles : ${fmtShort(m.nextStart)} · ovulation : ${fmtShort(m.nextOvul)}`);
   }
 
   function dayInfo(m, n) {
@@ -611,7 +637,7 @@ ne constituent pas une méthode de contraception.</p>
         const v = el.querySelector('#ap-date').value; if (!v) return;
         const st = toN(v), set = daySet();
         for (let d = st; d < st + len && d <= today; d++) set.add(d);
-        setDays(set); close(); render(); toast('Règles enregistrées 🌸');
+        setDays(set); close(); render(); toastPrediction();
       };
       const one = el.querySelector('[data-a=one]');
       if (one) one.onclick = () => {
@@ -672,7 +698,7 @@ ne constituent pas une méthode de contraception.</p>
   function toast(msg) {
     document.querySelectorAll('.toast').forEach(t => t.remove());
     const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
-    document.body.appendChild(t); setTimeout(() => t.remove(), 1800);
+    document.body.appendChild(t); setTimeout(() => t.remove(), 3000);
   }
 
   // ---------- Démarrage ----------
